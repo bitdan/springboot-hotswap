@@ -30,6 +30,13 @@ On macOS / Linux prefer bash unless the user already uses pwsh. Both sets read a
   - Java 8/11 projects: [dcevm 11](https://github.com/TravaOpenJDK/trava-jdk-11-dcevm/releases/latest), which bundles `lib/hotswap/hotswap-agent.jar`: `Openjdk11u-dcevm-windows-x64.zip`, `-mac-x64.tar.gz` or `-linux-x64.tar.gz`. There is no aarch64 build; on Apple silicon use JBR 17 `osx-aarch64`.
   - Java 17+ projects: [JetBrains Runtime (JBR)](https://github.com/JetBrains/JetBrainsRuntime/releases). If it has no `lib/hotswap/hotswap-agent.jar`, download one from [HotswapAgent releases](https://github.com/HotswapProjects/HotswapAgent/releases) and set `AGENT_JAR`; set `HOTSWAP_JVM_ARGS=-XX:+AllowEnhancedClassRedefinition -XX:HotswapAgent=fatjar`; add `--add-opens` options to `JVM_ARGS` if the app reports illegal reflective access.
   - On macOS the `.jdk` / `jbr` bundle directory works; `Contents/Home` is found automatically.
+  - Optional, for Hutool or Gson projects: point `AGENT_JAR` at the `hotswap-agent.jar` bundled by
+    the IDEA plugin [HotSwapHelper](https://github.com/gejun123456/HotSwapHelper) (in
+    `src/main/resources/`; the plugin also copies it to `~/.hotswap/hotswap-agent.jar`). It is the
+    plugin author's own HotswapAgent 2.0.4 build, not an official release, with no source attached.
+    On top of the official plugins it clears Hutool and Gson reflection caches and Spring MVC
+    argument-resolver caches after a reload. Ask the user before using it. The README's
+    "HotswapAgent versions and plugins" section lists the details and the official version ranges.
 - No change to the project's code or dependencies.
 
 JBR archives are in the **JBR (vanilla)** row of a release's table; the newest release may be a later
@@ -108,6 +115,10 @@ spaces.
 - A class that is not loaded yet is simply loaded fresh later; only loaded classes are redefined.
 - Deleted sources stay in `target/classes`, and resources that use Maven `${}` filtering are copied
   unfiltered; use `-Maven` / `--maven` for those.
+- Dubbo: no HotswapAgent build reloads Dubbo. The HotSwapHelper jar contains a `DubboPlugin`
+  class, but it has no `@Plugin` annotation, so the agent never loads it. Changed method bodies
+  work; methods added to an exposed service and interface changes need a restart (provider and
+  consumer).
 - Maven only; Gradle projects are not supported.
 - dcevm 11 runs Java 8 projects on a Java 11 runtime (compiled with `-source 1.8`); a few libraries
   may behave differently than on Java 8.

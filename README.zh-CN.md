@@ -113,6 +113,39 @@ EXCLUDE_DIRS=web-ui
 
 改方法体、增删方法和字段、改 Mapper XML、改普通 Bean 都不用重启。依赖变了、改了 `@Configuration` 或自动配置、改了静态初始化，或者反复替换后状态异常时，用 `--full` / `-Full` 重启。
 
+## HotswapAgent 版本和插件
+
+除了类本身的重定义，还能热生效什么，取决于 agent jar 里带了哪些 HotswapAgent 插件。启动日志会打印 agent 版本（`HOTSWAP AGENT: ... Loading Hotswap agent {x.y.z}`）；dcevm 11 自带的是较旧的版本，用 `AGENT_JAR` 可以换成别的 jar。
+
+### 官方 HotswapAgent
+
+运行环境按 [HotswapAgent README](https://github.com/HotswapProjects/HotswapAgent)：Java 8 用 jdk8-dcevm，Java 11 用 TravaJDK（dcevm 11），Java 17 / 21 / 25 用 JBR。主要插件在 `@Plugin(testedVersions = ...)` 里声明的版本如下（2.0.4 版本；不在范围内的版本多数也能用）：
+
+| 插件 | 热生效什么 | 声明的测试版本 |
+|---|---|---|
+| Spring | Bean、`@Autowired` / `@Value`、AOP 代理（会重新执行 BeanFactoryPostProcessor 和 BeanPostProcessor） | 3.1.0 – 5.3.30；构建里另有 `spring6` profile，测试脚本跑的是 Spring 7.0.8 |
+| SpringBoot | `application.properties` / `.yml` | 1.5.x – 2.7.x |
+| MyBatis | Mapper XML | 3.5.16 |
+| MyBatis-Plus | Mapper | 3.2.0 – 3.5.7 |
+| Hibernate / HibernateJakarta | 实体 | 4.0.1 – 5.2.10 / 5.5 – 6.2.0 |
+| Log4j2 / Logback | 日志配置 | 2.1、2.5、2.7 / 1.0.6 |
+| Jackson | 序列化缓存 | 2.13.0 |
+
+官方没有 Dubbo 插件。
+
+### HotSwapHelper 的 agent jar
+
+IntelliJ 插件 [HotSwapHelper](https://github.com/gejun123456/HotSwapHelper) 带了一个 `src/main/resources/hotswap-agent.jar`（插件运行后会复制到 `~/.hotswap/hotswap-agent.jar`）。它是插件作者自己构建的 2.0.4，不是官方发布版，jar 里也没有源码。和官方 `RELEASE-2.0.4` 源码逐个类对比，新增的有：
+
+| 新增 | 作用 | 声明的版本 |
+|---|---|---|
+| `HutoolPlugin` | 类被重新加载后，清空 Hutool `ReflectUtil` 和 `BeanDescCache` 的缓存，属性拷贝和反射工具能看到新增的字段和方法 | 测试过 5.3.8、5.8.38；预期 5.x |
+| `GsonPlugin` | 类被重新加载后，清空 `Gson.typeTokenCache`，Gson 不再用旧的字段适配器 | 测试过 2.9.1、2.10.1、2.11.0；预期 2.x |
+| `BeanMetaDataTransformer`（属于 Spring 插件） | 类被重新加载后，清空 Spring MVC 参数解析器的缓存（`@RequestParam` / `@PathVariable` 的元数据） | 跟随 Spring 插件 |
+| `DubboPlugin` | 本意是重建 Dubbo 的方法封装类，但这个类没有 `@Plugin` 注解，也没有其他地方引用，agent 不会加载它 | — |
+
+同名类没有逐字节对比；至少 `SpringPlugin` 改过，因为它注册了 `BeanMetaDataTransformer`。要用这个 jar，把 `AGENT_JAR` 指向它即可。
+
 ## 和其他方式对比
 
 | | 能改什么 | 重启 |

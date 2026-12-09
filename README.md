@@ -131,6 +131,47 @@ No restart needed for method bodies, new or removed methods and fields, mapper X
 beans. Restart with `--full` / `-Full` after dependency changes, changes to `@Configuration` or
 auto-configuration, static initialisers, or if the app gets into an odd state after many reloads.
 
+## HotswapAgent versions and plugins
+
+What reloads beyond plain class redefinition depends on the HotswapAgent plugins in the agent jar.
+The startup log prints the agent version (`HOTSWAP AGENT: ... Loading Hotswap agent {x.y.z}`);
+dcevm 11 bundles an older build, and `AGENT_JAR` switches to another one.
+
+### Official HotswapAgent
+
+Runtime per the [HotswapAgent README](https://github.com/HotswapProjects/HotswapAgent): Java 8 on
+jdk8-dcevm, Java 11 on TravaJDK (dcevm 11), Java 17 / 21 / 25 on JBR. Versions declared by the main
+plugins in `@Plugin(testedVersions = ...)` (release 2.0.4; other versions often work too):
+
+| Plugin | What it reloads | Declared tested versions |
+|---|---|---|
+| Spring | beans, `@Autowired` / `@Value`, AOP proxies (bean factory post-processors and bean post-processors run again) | 3.1.0 – 5.3.30; the build also has a `spring6` profile, and its test script runs Spring 7.0.8 |
+| SpringBoot | `application.properties` / `.yml` | 1.5.x – 2.7.x |
+| MyBatis | mapper XML | 3.5.16 |
+| MyBatis-Plus | mappers | 3.2.0 – 3.5.7 |
+| Hibernate / HibernateJakarta | entities | 4.0.1 – 5.2.10 / 5.5 – 6.2.0 |
+| Log4j2 / Logback | logging configuration | 2.1, 2.5, 2.7 / 1.0.6 |
+| Jackson | serializer caches | 2.13.0 |
+
+There is no Dubbo plugin.
+
+### HotSwapHelper's agent jar
+
+The IntelliJ plugin [HotSwapHelper](https://github.com/gejun123456/HotSwapHelper) ships
+`src/main/resources/hotswap-agent.jar` (copied to `~/.hotswap/hotswap-agent.jar` once the plugin
+runs). It is the plugin author's own build of 2.0.4, not an official release, and the jar has no
+sources. Compared class by class with the official `RELEASE-2.0.4` sources:
+
+| Addition | Effect | Declared versions |
+|---|---|---|
+| `HutoolPlugin` | clears Hutool `ReflectUtil` and `BeanDescCache` caches after a reload, so copy and reflection utilities see new fields and methods | tested 5.3.8, 5.8.38; expected 5.x |
+| `GsonPlugin` | clears `Gson.typeTokenCache` after a reload, so Gson stops using the old field adapters | tested 2.9.1, 2.10.1, 2.11.0; expected 2.x |
+| `BeanMetaDataTransformer` (Spring plugin) | clears Spring MVC argument-resolver caches (`@RequestParam` / `@PathVariable` metadata) after a reload | follows the Spring plugin |
+| `DubboPlugin` | would rebuild Dubbo's method wrappers, but the class has no `@Plugin` annotation and nothing references it, so the agent never loads it | — |
+
+Same-named classes were not compared byte by byte; at least `SpringPlugin` differs, since it
+registers `BeanMetaDataTransformer`. To use this jar, set `AGENT_JAR` to it.
+
 ## Compared with other options
 
 | | What can change | Restart |
