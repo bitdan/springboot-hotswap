@@ -1,10 +1,20 @@
 <#
-  Shared by init.ps1 / run.ps1 / compile.ps1 on Windows.
-  Works in the built-in Windows PowerShell 5.1 and in PowerShell 7+. Keep this file ASCII-only:
-  Windows PowerShell 5.1 reads BOM-less files in the system code page.
+  Shared by init.ps1 / run.ps1 / compile.ps1.
+  Runs in the built-in Windows PowerShell 5.1 and in PowerShell 7+ on Windows, macOS and Linux.
+  Keep this file ASCII-only: Windows PowerShell 5.1 reads BOM-less files in the system code page.
 #>
 $ErrorActionPreference = 'Stop'
 $script:Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+# $IsWindows does not exist in Windows PowerShell 5.1, which only runs on Windows.
+$script:OnWindows = ($PSVersionTable.PSEdition -ne 'Core') -or $IsWindows
+$script:Sep = [string][IO.Path]::DirectorySeparatorChar
+$script:SepRe = [regex]::Escape($script:Sep)
+$script:PathSep = [string][IO.Path]::PathSeparator
+$script:ExeSuffix = if ($script:OnWindows) { '.exe' } else { '' }
+
+# A JDK executable such as java or javac (java.exe on Windows).
+function Get-JdkTool([string]$jdk, [string]$name) { Join-PathParts @($jdk, 'bin', "$name$script:ExeSuffix") }
 
 function Join-PathParts([string[]]$parts) { [IO.Path]::Combine($parts) }
 
@@ -14,15 +24,19 @@ function Write-Utf8Lines([string]$path, [string[]]$lines) {
 
 # Relative path without [IO.Path]::GetRelativePath (missing in .NET Framework / PowerShell 5.1).
 function Get-RelativePath([string]$root, [string]$path) {
-    $root = $root.TrimEnd('\')
+    $root = $root.TrimEnd($script:Sep)
     if ($path -eq $root) { return '.' }
-    if ($path.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)) { return $path.Substring($root.Length + 1) }
+    if ($path.StartsWith($root + $script:Sep, [StringComparison]::OrdinalIgnoreCase)) { return $path.Substring($root.Length + 1) }
     $path
 }
 
-# JAVA_HOME of a JDK that supports enhanced class redefinition (dcevm / JBR).
+# JAVA_HOME of a JDK that supports enhanced class redefinition (dcevm / JBR). On macOS the .jdk /
+# jbr bundle directory also works: the home is then Contents/Home.
 function Resolve-JdkHome([string]$jdk) {
-    if ($jdk -and (Test-Path (Join-PathParts @($jdk, 'bin', 'java.exe')))) { return $jdk }
+    if (-not $jdk) { return $null }
+    if (Test-Path (Get-JdkTool $jdk 'java')) { return $jdk }
+    $bundleHome = Join-PathParts @($jdk, 'Contents', 'Home')
+    if (Test-Path (Get-JdkTool $bundleHome 'java')) { return $bundleHome }
     $null
 }
 
@@ -89,7 +103,7 @@ function Get-HotswapContext([string]$Project) {
 # Maven modules (directories with a pom.xml), skipping build output and EXCLUDE_DIRS.
 function Get-ModulePoms([string]$root, $cfg) {
     $exclude = @('target', 'node_modules', '.git', '.hotswap', '.winc', '.idea') + @(Get-ConfigList $cfg 'EXCLUDE_DIRS')
-    $pattern = '\\(' + (($exclude | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')\\'
+    $pattern = $script:SepRe + '(' + (($exclude | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')' + $script:SepRe
     $depth = if ($cfg['SCAN_DEPTH']) { [int]$cfg['SCAN_DEPTH'] } else { 4 }
     Get-ChildItem $root -Recurse -File -Filter pom.xml -Depth $depth |
         Where-Object { $_.FullName.Substring($root.Length) -notmatch $pattern }
@@ -109,12 +123,18 @@ function Set-Stamp($ctx, [datetime]$time) {
     (Get-Item $ctx.Stamp).LastWriteTime = $time
 }
 
-# A quoted value for a java/javac @argfile. Backslash is an escape there, so use forward slashes.
-function ConvertTo-ArgFileValue([string]$s) { '"' + (($s -replace '\\', '/') -replace '"', '\"') + '"' }
-
-# classpath.txt holds one entry per line; a single ';'-separated line from Maven also works.
-function Get-ClasspathEntries($ctx) {
-    @([IO.File]::ReadAllText($ctx.ClasspathFile) -split '[;\r\n]+' | Where-Object { $_ })
+# A quoted value for a java/javac @argfile, where backslash is an escape: Windows paths switch to
+# forward slashes, elsewhere a literal backslash is escaped.
+function ConvertTo-ArgFileValue([string]$s) {
+    if ($script:OnWindows) { $s = $s -replace '\\', '/' } else { $s = $s -replace '\\', '\\' }
+    '"' + ($s -replace '"', '\"') + '"'
 }
 
-function Join-Classpath([string[]]$entries) { ($entries | Where-Object { $_ }) -join ';' }
+# classpath.txt holds one entry per line; a single separator-joined line from Maven also works.
+function Get-ClasspathEntries($ctx) {
+    $splitter = '[' + [regex]::Escape($script:PathSep) + '\r\n]+'
+    @([IO.File]::ReadAllText($ctx.ClasspathFile) -split $splitter | Where-Object { $_ })
+}
+
+# Joined with the platform classpath separator (';' on Windows, ':' elsewhere).
+function Join-Classpath([string[]]$entries) { ($entries | Where-Object { $_ }) -join $script:PathSep }

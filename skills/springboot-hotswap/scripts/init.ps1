@@ -6,7 +6,8 @@
   Usage:
     powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\init.ps1 -Jdk C:\jdks\dcevm-11.0.15+1
     Optional: -ServerModule app  -MainClass com.example.App  -Project <dir>  -Force  -Winc
-  Without -Jdk the HOTSWAP_JDK environment variable is used.
+  Without -Jdk the HOTSWAP_JDK environment variable is used. PowerShell 7 on macOS / Linux:
+    pwsh -NoProfile -File <skill>/scripts/init.ps1 -Jdk ~/jdks/jbr-17
 #>
 param([string]$Jdk = $env:HOTSWAP_JDK, [string]$ServerModule, [string]$MainClass, [string]$Project, [switch]$Force, [switch]$Winc)
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -105,7 +106,7 @@ $lines | ForEach-Object { Write-Host "  $_" }
 
 if ($Winc) {
     $scripts = $PSScriptRoot -replace '\\', '/'
-    $ps = 'powershell -NoProfile -ExecutionPolicy Bypass -File'
+    $ps = if ($OnWindows -and $PSVersionTable.PSEdition -ne 'Core') { 'powershell -NoProfile -ExecutionPolicy Bypass -File' } else { 'pwsh -NoProfile -ExecutionPolicy Bypass -File' }
     $entries = @(
         [ordered]@{ name = "Backend: $($server.Module) (hotswap)"; command = "$ps `"$scripts/run.ps1`""; args = @(); cwd = '.'; env = @{} }
         [ordered]@{ name = 'Backend: hotswap compile'; command = "$ps `"$scripts/compile.ps1`""; args = @(); cwd = '.'; env = @{} }

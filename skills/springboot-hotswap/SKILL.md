@@ -12,11 +12,15 @@ root.
 
 | Platform | Shell | Scripts |
 |---|---|---|
-| Windows | built-in Windows PowerShell 5.1 (or PowerShell 7) | `init.ps1`, `run.ps1`, `compile.ps1` |
+| Windows | built-in Windows PowerShell 5.1 | `init.ps1`, `run.ps1`, `compile.ps1` |
+| Windows / macOS / Linux | PowerShell 7+ (`pwsh`) | `init.ps1`, `run.ps1`, `compile.ps1` |
 | macOS / Linux | bash 3.2+ (also Git Bash on Windows) | `init.sh`, `run.sh`, `compile.sh` |
 
-Run the Windows scripts as `powershell -NoProfile -ExecutionPolicy Bypass -File <script>` (the
-default execution policy blocks unsigned scripts), the others as `bash <script>`. Below,
+Run the `.ps1` scripts as `powershell -NoProfile -ExecutionPolicy Bypass -File <script>` in
+Windows PowerShell (the default execution policy blocks unsigned scripts) or
+`pwsh -NoProfile -File <script>` in PowerShell 7; run the `.sh` scripts as `bash <script>`.
+On macOS / Linux prefer bash unless the user already uses pwsh. Both sets read and write the same
+`.hotswap/hotswap.conf`. Below,
 `<skill>` is the directory that contains this SKILL.md.
 
 ## Requirements

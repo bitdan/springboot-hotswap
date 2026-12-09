@@ -3,7 +3,8 @@
   HotswapAgent, so code changes apply without a restart. Every module loads from its own
   target/classes; HotswapAgent's autoHotswap watches them and reloads changed classes.
 
-  Usage (in the project root; other arguments go to the application, e.g. --server.port=8100):
+  Usage (in the project root; other arguments go to the application, e.g. --server.port=8100).
+  On macOS / Linux use pwsh -NoProfile -File <skill>/scripts/run.ps1 instead of powershell:
     powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\run.ps1
     powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\run.ps1 -Full          # Maven compile + re-resolve classpath
     powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\run.ps1 -Project D:\x  # another project directory
@@ -55,12 +56,12 @@ try {
     $lines += @(@(Get-ConfigList $cfg 'JVM_ARGS') | ForEach-Object { ConvertTo-ArgFileValue $_ })
     $lines += @('-cp', (ConvertTo-ArgFileValue $classpath), $cfg['MAIN_CLASS'])
     $lines += @((@(Get-ConfigList $cfg 'APP_ARGS') + $appArgs) | ForEach-Object { ConvertTo-ArgFileValue $_ })
-    # A java @argfile avoids the Windows command-line length limit.
+    # A java @argfile avoids command-line length limits (Windows allows about 32K characters).
     $argFile = Join-PathParts @($ctx.Work, 'java-args.txt')
     Write-Utf8Lines $argFile $lines
 
     Write-Host "Starting $($cfg['MAIN_CLASS']) with HotswapAgent ..."
-    & (Join-PathParts @($ctx.Jdk, 'bin', 'java.exe')) "@$argFile"
+    & (Get-JdkTool $ctx.Jdk 'java') "@$argFile"
     exit $LASTEXITCODE
 }
 finally {

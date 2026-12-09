@@ -8,7 +8,8 @@
   from target/classes; use -Maven then.
 
   Usage (in the project root):
-    powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\compile.ps1 [-Maven] [-Project <dir>]
+    Windows:       powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\compile.ps1 [-Maven] [-Project <dir>]
+    PowerShell 7:  pwsh -NoProfile -File <skill>/scripts/compile.ps1 [-Maven] [-Project <dir>]
 #>
 param([switch]$Maven, [string]$Project)
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -47,8 +48,10 @@ try {
         $javaVersion = if ($cfg['JAVA_VERSION']) { $cfg['JAVA_VERSION'] } else { '1.8' }
         $encoding = if ($cfg['ENCODING']) { $cfg['ENCODING'] } else { 'UTF-8' }
 
-        # Group by module: the module directory is the parent of src\main.
-        $byModule = $sources | Group-Object { $_.FullName.Substring(0, $_.FullName.IndexOf('\src\main\')) }
+        # Group by module: the module directory is the parent of src/main.
+        $mainMarker = "${Sep}src${Sep}main${Sep}"
+        $javaPattern = "${SepRe}src${SepRe}main${SepRe}java${SepRe}.*\.java$"
+        $byModule = $sources | Group-Object { $_.FullName.Substring(0, $_.FullName.IndexOf($mainMarker)) }
         foreach ($group in $byModule) {
             $module = $group.Name
             $classes = Join-PathParts @($module, 'target', 'classes')
@@ -56,7 +59,7 @@ try {
             New-Item -ItemType Directory -Force $classes, $generated | Out-Null
             $name = Get-RelativePath $ctx.Root $module
 
-            $java = @($group.Group | Where-Object { $_.FullName -match '\\src\\main\\java\\.*\.java$' })
+            $java = @($group.Group | Where-Object { $_.FullName -match $javaPattern })
             if ($java.Count) {
                 Write-Host ('javac {0}: {1} file(s)' -f $name, $java.Count)
                 $lines = @('-encoding', $encoding, '-source', $javaVersion, '-target', $javaVersion, '-nowarn', '-Xlint:-options') +
@@ -67,13 +70,13 @@ try {
                 $lines += @($java | ForEach-Object { ConvertTo-ArgFileValue $_.FullName })
                 $argFile = Join-PathParts @($ctx.Work, 'javac-args.txt')
                 Write-Utf8Lines $argFile $lines
-                & (Join-PathParts @($ctx.Jdk, 'bin', 'javac.exe')) "@$argFile"
+                & (Get-JdkTool $ctx.Jdk 'javac') "@$argFile"
                 if ($LASTEXITCODE -ne 0) { throw "javac failed: $name" }
             }
 
             # Resources are copied as they are (no Maven filtering; use -Maven for filtered files).
             $resourceRoot = Join-PathParts @($module, 'src', 'main', 'resources')
-            foreach ($file in $group.Group | Where-Object { $_.FullName.StartsWith($resourceRoot + '\') }) {
+            foreach ($file in $group.Group | Where-Object { $_.FullName.StartsWith($resourceRoot + $Sep) }) {
                 $target = Join-PathParts @($classes, $file.FullName.Substring($resourceRoot.Length + 1))
                 New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
                 Copy-Item $file.FullName $target -Force

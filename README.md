@@ -26,7 +26,7 @@ in [`skills/springboot-hotswap/scripts`](skills/springboot-hotswap/scripts).
 
 | | Windows | macOS / Linux |
 |---|---|---|
-| Shell | built-in Windows PowerShell 5.1 (PowerShell 7 also works) | bash 3.2+ |
+| Shell | built-in Windows PowerShell 5.1, or PowerShell 7 | bash 3.2+, or PowerShell 7 |
 | Build | Maven on PATH | Maven on PATH |
 | JDK | Java 8/11 projects: [dcevm 11](https://github.com/TravaOpenJDK/trava-jdk-11-dcevm/releases); Java 17+: [JetBrains Runtime](https://github.com/JetBrains/JetBrainsRuntime/releases) | same |
 
@@ -46,7 +46,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\run.ps1     
 powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\compile.ps1    # after editing code
 ```
 
-macOS / Linux:
+PowerShell 7 (Windows, macOS or Linux):
+
+```powershell
+pwsh -NoProfile -File <skill>/scripts/init.ps1 -Jdk ~/jdks/jbr-17
+pwsh -NoProfile -File <skill>/scripts/run.ps1
+pwsh -NoProfile -File <skill>/scripts/compile.ps1
+```
+
+macOS / Linux (bash):
 
 ```bash
 bash <skill>/scripts/init.sh --jdk ~/jdks/jbr-17
@@ -75,7 +83,7 @@ EXCLUDE_DIRS=web-ui
 A successful start logs `HOTSWAP AGENT: ... Loading Hotswap agent`; a reload logs
 `RELOAD ... Reloading classes [...]`.
 
-| Option | Windows | macOS / Linux |
+| Option | PowerShell (.ps1) | bash (.sh) |
 |---|---|---|
 | Force a Maven build and re-resolve the classpath | `run.ps1 -Full` | `run.sh --full` |
 | Compile with Maven | `compile.ps1 -Maven` | `compile.sh --maven` |
@@ -107,8 +115,8 @@ to devtools if reloads are unstable.
 
 - Maven only (no Gradle yet).
 - Tested on Windows (Windows PowerShell 5.1, PowerShell 7 and Git Bash) with a 60-module Spring
-  Boot 2.7 project. macOS and Linux follow the same bash scripts but have not been tested on real
-  machines yet; reports are welcome.
+  Boot 2.7 project. bash and PowerShell 7 on macOS / Linux have not been tested on real machines
+  yet; reports are welcome.
 - Config values cannot contain spaces.
 
 ## License

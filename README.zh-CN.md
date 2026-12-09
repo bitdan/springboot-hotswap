@@ -21,7 +21,7 @@ npx skills add bitdan/springboot-hotswap
 
 | | Windows | macOS / Linux |
 |---|---|---|
-| Shell | 系统自带的 Windows PowerShell 5.1（PowerShell 7 也可以） | bash 3.2+ |
+| Shell | 系统自带的 Windows PowerShell 5.1，或 PowerShell 7 | bash 3.2+，或 PowerShell 7 |
 | 构建 | Maven，在 PATH 里 | Maven，在 PATH 里 |
 | JDK | Java 8/11 项目：[dcevm 11](https://github.com/TravaOpenJDK/trava-jdk-11-dcevm/releases)；Java 17+：[JetBrains Runtime](https://github.com/JetBrains/JetBrainsRuntime/releases) | 同左 |
 
@@ -39,7 +39,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\run.ps1     
 powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\compile.ps1    # 改完代码后
 ```
 
-macOS / Linux：
+PowerShell 7（Windows / macOS / Linux 都可以）：
+
+```powershell
+pwsh -NoProfile -File <skill>/scripts/init.ps1 -Jdk ~/jdks/jbr-17
+pwsh -NoProfile -File <skill>/scripts/run.ps1
+pwsh -NoProfile -File <skill>/scripts/compile.ps1
+```
+
+macOS / Linux（bash）：
 
 ```bash
 bash <skill>/scripts/init.sh --jdk ~/jdks/jbr-17
@@ -65,7 +73,7 @@ EXCLUDE_DIRS=web-ui
 
 启动成功会打印 `HOTSWAP AGENT: ... Loading Hotswap agent`，热替换时打印 `RELOAD ... Reloading classes [...]`。
 
-| 选项 | Windows | macOS / Linux |
+| 选项 | PowerShell（.ps1） | bash（.sh） |
 |---|---|---|
 | 强制 Maven 编译并重新解析 classpath | `run.ps1 -Full` | `run.sh --full` |
 | 用 Maven 编译 | `compile.ps1 -Maven` | `compile.sh --maven` |
@@ -93,7 +101,7 @@ EXCLUDE_DIRS=web-ui
 ## 限制
 
 - 只支持 Maven，暂不支持 Gradle。
-- 已在 Windows 上用一个 60 多个模块的 Spring Boot 2.7 项目实测（Windows PowerShell 5.1、PowerShell 7、Git Bash）。macOS / Linux 用同一套 bash 脚本，还没在真机上测过，欢迎反馈。
+- 已在 Windows 上用一个 60 多个模块的 Spring Boot 2.7 项目实测（Windows PowerShell 5.1、PowerShell 7、Git Bash）。macOS / Linux 上的 bash 和 pwsh 7 还没在真机上测过，欢迎反馈。
 - 配置值不能包含空格。
 
 ## 许可
