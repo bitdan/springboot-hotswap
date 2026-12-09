@@ -104,7 +104,9 @@ EOF
                 printf '%s\n' -d; hs_q "$(hs_native "$classes")"
                 for file in "${java_files[@]}"; do hs_q "$(hs_native "$file")"; done
             } >"$argfile"
-            "$HS_JDK/bin/javac$HS_EXE" "@$(hs_native "$argfile")" || hs_die "javac failed: $name"
+            # English diagnostics: a localized javac writes them in the system code page (GBK on
+            # Chinese Windows), which the console shows garbled. -J options cannot go in an @argfile.
+            "$HS_JDK/bin/javac$HS_EXE" -J-Duser.language=en "@$(hs_native "$argfile")" || hs_die "javac failed: $name"
         fi
         # Resources are copied as they are (no Maven filtering; use --maven for filtered files).
         for file in "${resources[@]}"; do

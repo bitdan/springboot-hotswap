@@ -70,7 +70,9 @@ try {
                 $lines += @($java | ForEach-Object { ConvertTo-ArgFileValue $_.FullName })
                 $argFile = Join-PathParts @($ctx.Work, 'javac-args.txt')
                 Write-Utf8Lines $argFile $lines
-                & (Get-JdkTool $ctx.Jdk 'javac') "@$argFile"
+                # English diagnostics: a localized javac writes them in the system code page (GBK on
+                # Chinese Windows), which the console shows garbled. -J options cannot go in an @argfile.
+                & (Get-JdkTool $ctx.Jdk 'javac') '-J-Duser.language=en' "@$argFile"
                 if ($LASTEXITCODE -ne 0) { throw "javac failed: $name" }
             }
 
