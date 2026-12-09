@@ -1,0 +1,120 @@
+<#
+  Shared by init.ps1 / run.ps1 / compile.ps1 on Windows.
+  Works in the built-in Windows PowerShell 5.1 and in PowerShell 7+. Keep this file ASCII-only:
+  Windows PowerShell 5.1 reads BOM-less files in the system code page.
+#>
+$ErrorActionPreference = 'Stop'
+$script:Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+function Join-PathParts([string[]]$parts) { [IO.Path]::Combine($parts) }
+
+function Write-Utf8Lines([string]$path, [string[]]$lines) {
+    [IO.File]::WriteAllLines($path, $lines, $script:Utf8NoBom)
+}
+
+# Relative path without [IO.Path]::GetRelativePath (missing in .NET Framework / PowerShell 5.1).
+function Get-RelativePath([string]$root, [string]$path) {
+    $root = $root.TrimEnd('\')
+    if ($path -eq $root) { return '.' }
+    if ($path.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)) { return $path.Substring($root.Length + 1) }
+    $path
+}
+
+# JAVA_HOME of a JDK that supports enhanced class redefinition (dcevm / JBR).
+function Resolve-JdkHome([string]$jdk) {
+    if ($jdk -and (Test-Path (Join-PathParts @($jdk, 'bin', 'java.exe')))) { return $jdk }
+    $null
+}
+
+# .hotswap/hotswap.conf: KEY=value lines, '#' starts a comment, list values are separated by spaces.
+function Read-HotswapConfig([string]$file) {
+    $cfg = @{}
+    foreach ($line in [IO.File]::ReadAllLines($file)) {
+        $text = $line.Trim()
+        if (-not $text -or $text.StartsWith('#')) { continue }
+        $i = $text.IndexOf('=')
+        if ($i -lt 1) { continue }
+        $cfg[$text.Substring(0, $i).Trim()] = $text.Substring($i + 1).Trim()
+    }
+    $cfg
+}
+
+# Items of a space-separated list value. Callers wrap the call in @(...): PowerShell turns an empty
+# result into $null and a single item into a scalar.
+function Get-ConfigList($cfg, [string]$key) {
+    if ($cfg[$key]) { $cfg[$key] -split '\s+' | Where-Object { $_ } }
+}
+
+function Get-HotswapContext([string]$Project) {
+    $root = if ($Project) { (Resolve-Path $Project).Path } else { (Get-Location).Path }
+    $configFile = Join-PathParts @($root, '.hotswap', 'hotswap.conf')
+    if (-not (Test-Path $configFile)) {
+        throw "Missing $configFile. Run init.ps1 -Jdk <dcevm/JBR home> in the project root first."
+    }
+    $cfg = Read-HotswapConfig $configFile
+
+    $jdk = Resolve-JdkHome $cfg['JDK']
+    if (-not $jdk) { throw "JDK in hotswap.conf is not a JDK home: $($cfg['JDK'])" }
+    $agentJar = if ($cfg['AGENT_JAR']) { $cfg['AGENT_JAR'] } else { Join-PathParts @($jdk, 'lib', 'hotswap', 'hotswap-agent.jar') }
+    if (-not (Test-Path $agentJar)) { throw "HotswapAgent not found: $agentJar (set AGENT_JAR when the JDK does not bundle it)" }
+
+    $repo = if ($cfg['MAVEN_REPO']) { $cfg['MAVEN_REPO'] } else { Join-PathParts @($HOME, '.m2', 'repository') }
+    $processors = @(foreach ($gav in @(Get-ConfigList $cfg 'ANNOTATION_PROCESSORS')) {
+        $g, $a, $v = $gav -split ':'
+        Join-PathParts (@($repo) + ($g -split '\.') + @($a, $v, "$a-$v.jar"))
+    })
+
+    $module = if ($cfg['SERVER_MODULE']) { $cfg['SERVER_MODULE'] } else { '.' }
+    # A single-module project needs no -pl/-am.
+    $mavenModule = @()
+    if ($module -ne '.') { $mavenModule = @('-pl', $module, '-am') }
+    $work = Join-PathParts @($root, '.hotswap', 'work')
+    New-Item -ItemType Directory -Force $work | Out-Null
+
+    New-Object PSObject -Property @{
+        Root          = $root
+        Config        = $cfg
+        Jdk           = $jdk
+        AgentJar      = $agentJar
+        Processors    = $processors
+        ServerModule  = $module
+        ServerClasses = [IO.Path]::GetFullPath((Join-PathParts @($root, $module, 'target', 'classes')))
+        MavenModule   = $mavenModule
+        Work          = $work
+        ClasspathFile = Join-PathParts @($work, 'classpath.txt')
+        Stamp         = Join-PathParts @($work, 'last-compile')
+    }
+}
+
+# Maven modules (directories with a pom.xml), skipping build output and EXCLUDE_DIRS.
+function Get-ModulePoms([string]$root, $cfg) {
+    $exclude = @('target', 'node_modules', '.git', '.hotswap', '.winc', '.idea') + @(Get-ConfigList $cfg 'EXCLUDE_DIRS')
+    $pattern = '\\(' + (($exclude | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')\\'
+    $depth = if ($cfg['SCAN_DEPTH']) { [int]$cfg['SCAN_DEPTH'] } else { 4 }
+    Get-ChildItem $root -Recurse -File -Filter pom.xml -Depth $depth |
+        Where-Object { $_.FullName.Substring($root.Length) -notmatch $pattern }
+}
+
+function Invoke-Maven($ctx, [string[]]$goals) {
+    $mvn = if ($ctx.Config['MAVEN']) { $ctx.Config['MAVEN'] } else { 'mvn' }
+    $all = @(Get-ConfigList $ctx.Config 'MAVEN_ARGS') + @('-q') + $ctx.MavenModule +
+        @('-DskipTests', '-Dmaven.compiler.useIncrementalCompilation=false') + $goals
+    Write-Host ('mvn ' + ($all -join ' '))
+    & $mvn @all
+    if ($LASTEXITCODE -ne 0) { throw "Maven failed (exit code $LASTEXITCODE)" }
+}
+
+function Set-Stamp($ctx, [datetime]$time) {
+    New-Item -ItemType File -Force $ctx.Stamp | Out-Null
+    (Get-Item $ctx.Stamp).LastWriteTime = $time
+}
+
+# A quoted value for a java/javac @argfile. Backslash is an escape there, so use forward slashes.
+function ConvertTo-ArgFileValue([string]$s) { '"' + (($s -replace '\\', '/') -replace '"', '\"') + '"' }
+
+# classpath.txt holds one entry per line; a single ';'-separated line from Maven also works.
+function Get-ClasspathEntries($ctx) {
+    @([IO.File]::ReadAllText($ctx.ClasspathFile) -split '[;\r\n]+' | Where-Object { $_ })
+}
+
+function Join-Classpath([string[]]$entries) { ($entries | Where-Object { $_ }) -join ';' }

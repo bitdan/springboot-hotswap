@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# bash refuses CRLF scripts; LF everywhere keeps a Windows checkout runnable on macOS/Linux.
+# Windows PowerShell reads LF scripts fine.
