@@ -172,6 +172,9 @@ sources. Compared class by class with the official `RELEASE-2.0.4` sources:
 Same-named classes were not compared byte by byte; at least `SpringPlugin` differs, since it
 registers `BeanMetaDataTransformer`. To use this jar, set `AGENT_JAR` to it.
 
+For a framework no plugin covers (an in-house framework, Dubbo, ...), see
+[Writing a HotswapAgent plugin](docs/custom-plugins.md).
+
 ## Compared with other options
 
 | | What can change | Restart |

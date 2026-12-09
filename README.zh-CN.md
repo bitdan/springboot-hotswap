@@ -146,6 +146,8 @@ IntelliJ 插件 [HotSwapHelper](https://github.com/gejun123456/HotSwapHelper) �
 
 同名类没有逐字节对比；至少 `SpringPlugin` 改过，因为它注册了 `BeanMetaDataTransformer`。要用这个 jar，把 `AGENT_JAR` 指向它即可。
 
+没有插件支持的框架（自研框架、Dubbo 等）怎么适配，见[给不支持的框架写 HotswapAgent 插件](docs/custom-plugins.zh-CN.md)。
+
 ## 和其他方式对比
 
 | | 能改什么 | 重启 |
