@@ -27,13 +27,19 @@ On macOS / Linux prefer bash unless the user already uses pwsh. Both sets read a
 
 - Maven on PATH (or `MAVEN=` in the config); the first run downloads dependencies.
 - A JDK with enhanced class redefinition:
-  - Java 8/11 projects: [dcevm 11](https://github.com/TravaOpenJDK/trava-jdk-11-dcevm/releases), which bundles `lib/hotswap/hotswap-agent.jar`.
+  - Java 8/11 projects: [dcevm 11](https://github.com/TravaOpenJDK/trava-jdk-11-dcevm/releases/latest), which bundles `lib/hotswap/hotswap-agent.jar`: `Openjdk11u-dcevm-windows-x64.zip`, `-mac-x64.tar.gz` or `-linux-x64.tar.gz`. There is no aarch64 build; on Apple silicon use JBR 17 `osx-aarch64`.
   - Java 17+ projects: [JetBrains Runtime (JBR)](https://github.com/JetBrains/JetBrainsRuntime/releases). If it has no `lib/hotswap/hotswap-agent.jar`, download one from [HotswapAgent releases](https://github.com/HotswapProjects/HotswapAgent/releases) and set `AGENT_JAR`; set `HOTSWAP_JVM_ARGS=-XX:+AllowEnhancedClassRedefinition -XX:HotswapAgent=fatjar`; add `--add-opens` options to `JVM_ARGS` if the app reports illegal reflective access.
   - On macOS the `.jdk` / `jbr` bundle directory works; `Contents/Home` is found automatically.
 - No change to the project's code or dependencies.
 
-Ask the user where the JDK is if you cannot find one. Do not download or install a JDK without
-the user's go-ahead.
+JBR archives are in the **JBR (vanilla)** row of a release's table; the newest release may be a later
+major version, so look for `jbr-release-17…` / `jbr-release-21…` tags. A JDK is suitable when
+`<jdk>/bin/java -XX:+AllowEnhancedClassRedefinition -version` prints a version; a regular JDK fails
+with `Unrecognized VM option`.
+
+Ask the user where the JDK is if you cannot find one; if they have none, point them to the
+download above for their Java version and OS (the README's "Getting a JDK" table). Do not download
+or install a JDK without the user's go-ahead.
 
 ## Setting up a project
 

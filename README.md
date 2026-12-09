@@ -34,6 +34,38 @@ dcevm 11 bundles HotswapAgent. When your JDK does not, download
 [`hotswap-agent.jar`](https://github.com/HotswapProjects/HotswapAgent/releases) and set
 `AGENT_JAR` in the config.
 
+### Getting a JDK
+
+A regular JDK (Oracle, Temurin, ...) does not work: you need one with enhanced class
+redefinition. Pick by the project's Java version:
+
+| Project | OS | Download | Extra config |
+|---|---|---|---|
+| Java 8 / 11 | Windows x64 | `Openjdk11u-dcevm-windows-x64.zip` from [TravaOpenJDK dcevm 11](https://github.com/TravaOpenJDK/trava-jdk-11-dcevm/releases/latest) | none, bundles `lib/hotswap/hotswap-agent.jar` |
+| Java 8 / 11 | macOS Intel | same release, `Openjdk11u-dcevm-mac-x64.tar.gz` | none |
+| Java 8 / 11 | Linux x64 | same release, `Openjdk11u-dcevm-linux-x64.tar.gz` | none |
+| Java 8 / 11 | macOS Apple silicon | no aarch64 dcevm; use the `osx-aarch64` build of [JBR](https://github.com/JetBrains/JetBrainsRuntime/releases) 17 | as for JBR below |
+| Java 17 / 21 / 25 | any | [JBR](https://github.com/JetBrains/JetBrainsRuntime/releases) of the same major version: the archive for your OS in the **JBR (vanilla)** row. The newest release is 25; scroll down for `jbr-release-17…` / `jbr-release-21…` | download [`hotswap-agent.jar`](https://github.com/HotswapProjects/HotswapAgent/releases), set `AGENT_JAR=<path to jar>` and `HOTSWAP_JVM_ARGS=-XX:+AllowEnhancedClassRedefinition -XX:HotswapAgent=fatjar` |
+
+If GitHub downloads are slow, the [HotSwapHelper release](https://github.com/gejun123456/HotSwapHelper/releases)
+packages several of these JDKs (dcevm 11, JBR 17, JBR 21 for Windows and macOS; 2024 builds).
+
+Extract anywhere (no spaces in the path) and pass that folder to `init` as `-Jdk` / `--jdk`.
+On macOS the extracted `.jdk` / `jbr` folder works as is; `Contents/Home` is found automatically.
+
+Check the JDK:
+
+```bash
+<jdk>/bin/java -XX:+AllowEnhancedClassRedefinition -version
+```
+
+It prints the version if the JDK is suitable; `Unrecognized VM option 'AllowEnhancedClassRedefinition'`
+means a regular JDK.
+
+Java 8 projects on 11 / 17 still compile with `-source 1.8 -target 1.8`, but the runtime differs
+from a production JDK 8 and a few libraries may behave differently; on JDK 17 add `--add-opens`
+options to `JVM_ARGS` if the app reports illegal reflective access.
+
 ## Usage
 
 In the project root (`<skill>` is the folder with `SKILL.md`):

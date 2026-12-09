@@ -27,6 +27,32 @@ npx skills add bitdan/springboot-hotswap
 
 dcevm 11 自带 HotswapAgent。JDK 不带时，下载 [`hotswap-agent.jar`](https://github.com/HotswapProjects/HotswapAgent/releases)，在配置里设置 `AGENT_JAR`。
 
+### 下载 JDK
+
+普通 JDK（Oracle、Temurin 等）不能用，必须是支持增强类重定义的 JDK。按项目的 Java 版本选：
+
+| 项目 | 系统 | 下载 | 还要配置 |
+|---|---|---|---|
+| Java 8 / 11 | Windows x64 | [TravaOpenJDK dcevm 11](https://github.com/TravaOpenJDK/trava-jdk-11-dcevm/releases/latest) 的 `Openjdk11u-dcevm-windows-x64.zip` | 不用，自带 `lib/hotswap/hotswap-agent.jar` |
+| Java 8 / 11 | macOS Intel | 同上，`Openjdk11u-dcevm-mac-x64.tar.gz` | 不用 |
+| Java 8 / 11 | Linux x64 | 同上，`Openjdk11u-dcevm-linux-x64.tar.gz` | 不用 |
+| Java 8 / 11 | macOS Apple 芯片 | dcevm 没有 aarch64 版；用 [JBR](https://github.com/JetBrains/JetBrainsRuntime/releases) 17 的 `osx-aarch64` 版 | 同下面 JBR 的配置 |
+| Java 17 / 21 / 25 | 全部 | [JBR](https://github.com/JetBrains/JetBrainsRuntime/releases) 同大版本，表格里 **JBR (vanilla)** 那行对应系统的压缩包。发布页最新的是 25，要 17 / 21 往下翻找 `jbr-release-17…` / `jbr-release-21…` | 下载 [`hotswap-agent.jar`](https://github.com/HotswapProjects/HotswapAgent/releases)，配置里设 `AGENT_JAR=<jar 路径>` 和 `HOTSWAP_JVM_ARGS=-XX:+AllowEnhancedClassRedefinition -XX:HotswapAgent=fatjar` |
+
+GitHub 下载慢时，[HotSwapHelper 的 release](https://github.com/gejun123456/HotSwapHelper/releases) 打包了几种常用的 JDK（Windows / macOS 的 dcevm 11、JBR 17、JBR 21），版本是 2024 年的。
+
+解压到任意目录（路径里不要有空格），把这个目录传给 `init` 的 `-Jdk` / `--jdk`。macOS 上解压出的 `.jdk` / `jbr` 目录直接用，`Contents/Home` 会自动识别。
+
+确认 JDK 能用：
+
+```powershell
+<jdk>\bin\java -XX:+AllowEnhancedClassRedefinition -version
+```
+
+能打印版本就行；报 `Unrecognized VM option 'AllowEnhancedClassRedefinition'` 说明是普通 JDK。
+
+Java 8 项目跑在 11 / 17 上：编译仍是 `-source 1.8 -target 1.8`，但运行时和线上 JDK 8 有差异，个别依赖可能表现不同；JDK 17 报非法反射访问时在 `JVM_ARGS` 加 `--add-opens`。
+
 ## 使用
 
 在项目根目录执行（`<skill>` 是 `SKILL.md` 所在目录）：
