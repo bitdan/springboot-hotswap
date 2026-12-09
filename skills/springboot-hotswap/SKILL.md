@@ -119,6 +119,9 @@ spaces.
   class, but it has no `@Plugin` annotation, so the agent never loads it. Changed method bodies
   work; methods added to an exposed service and interface changes need a restart (provider and
   consumer).
+- A framework with no HotswapAgent plugin (in-house registries, generated proxies, reflection
+  caches) keeps its startup state after a reload. The repository's `docs/custom-plugins.md` explains
+  how to write a plugin and load it with `AGENT_PROPERTIES=pluginPackages=<package>`.
 - Maven only; Gradle projects are not supported.
 - dcevm 11 runs Java 8 projects on a Java 11 runtime (compiled with `-source 1.8`); a few libraries
   may behave differently than on Java 8.
