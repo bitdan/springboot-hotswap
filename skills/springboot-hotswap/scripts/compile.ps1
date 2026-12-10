@@ -62,7 +62,7 @@ try {
             $java = @($group.Group | Where-Object { $_.FullName -match $javaPattern })
             if ($java.Count) {
                 Write-Host ('javac {0}: {1} file(s)' -f $name, $java.Count)
-                $lines = @('-encoding', $encoding, '-source', $javaVersion, '-target', $javaVersion, '-nowarn', '-Xlint:-options') +
+                $lines = @('-g', '-encoding', $encoding, '-source', $javaVersion, '-target', $javaVersion, '-nowarn', '-Xlint:-options') +
                     @(Get-ConfigList $cfg 'JAVAC_ARGS') +
                     @('-cp', (ConvertTo-ArgFileValue $classpath))
                 if ($ctx.Processors) { $lines += @('-processorpath', (ConvertTo-ArgFileValue (Join-Classpath $ctx.Processors))) }

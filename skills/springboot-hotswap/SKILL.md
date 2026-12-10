@@ -92,7 +92,7 @@ spaces.
 | `MAIN_CLASS` | Spring Boot main class |
 | `JAVA_VERSION`, `ENCODING` | javac `-source/-target` and `-encoding` |
 | `ANNOTATION_PROCESSORS` | `groupId:artifactId:version` list; empty lets javac discover processors on the classpath |
-| `JAVAC_ARGS` | extra javac options, e.g. `-parameters` |
+| `JAVAC_ARGS` | extra javac options, e.g. `-parameters` (`-g` is always passed, as Maven does, so Spring can read parameter names) |
 | `JVM_ARGS`, `APP_ARGS` | JVM options and application arguments |
 | `MAVEN_ARGS`, `MAVEN`, `MAVEN_REPO` | Maven options, executable, local repository (default `~/.m2/repository`) |
 | `EXCLUDE_DIRS`, `SCAN_DEPTH` | directory names skipped when scanning for modules; scan depth (default 4) |
