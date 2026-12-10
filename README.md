@@ -19,6 +19,21 @@ It does what IntelliJ IDEA's HotSwap helper does, outside any IDE, on Windows, m
 npx skills add bitdan/springboot-hotswap
 ```
 
+If `npx` cannot find or install it, clone the repository and copy the skill into your agent's skills
+directory (`~/.claude/skills` for Claude Code):
+
+```bash
+git clone https://github.com/bitdan/springboot-hotswap.git
+mkdir -p ~/.claude/skills
+cp -r springboot-hotswap/skills/springboot-hotswap ~/.claude/skills/
+```
+
+```powershell
+git clone https://github.com/bitdan/springboot-hotswap.git
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
+Copy-Item springboot-hotswap\skills\springboot-hotswap "$HOME\.claude\skills\" -Recurse -Force
+```
+
 Then ask your agent to "set up hot swap for this project". Or use the scripts directly; they live
 in [`skills/springboot-hotswap/scripts`](skills/springboot-hotswap/scripts).
 

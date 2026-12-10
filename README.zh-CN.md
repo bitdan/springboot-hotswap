@@ -15,6 +15,20 @@
 npx skills add bitdan/springboot-hotswap
 ```
 
+`npx` 找不到或装不上时，clone 仓库，把 skill 目录复制到 agent 的 skills 目录（Claude Code 是 `~/.claude/skills`）：
+
+```bash
+git clone https://github.com/bitdan/springboot-hotswap.git
+mkdir -p ~/.claude/skills
+cp -r springboot-hotswap/skills/springboot-hotswap ~/.claude/skills/
+```
+
+```powershell
+git clone https://github.com/bitdan/springboot-hotswap.git
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
+Copy-Item springboot-hotswap\skills\springboot-hotswap "$HOME\.claude\skills\" -Recurse -Force
+```
+
 然后对 agent 说“给这个项目配热替换启动”。也可以直接用脚本，在 [`skills/springboot-hotswap/scripts`](skills/springboot-hotswap/scripts)。
 
 ## 前提
