@@ -96,7 +96,7 @@ EOF
             echo "javac $name: ${#java_files[@]} file(s)"
             argfile="$HS_WORK/javac-args.txt"
             {
-                printf '%s\n' -encoding "${encoding:-UTF-8}" -source "${java_version:-1.8}" -target "${java_version:-1.8}" -nowarn -Xlint:-options
+                printf '%s\n' -g -encoding "${encoding:-UTF-8}" -source "${java_version:-1.8}" -target "${java_version:-1.8}" -nowarn -Xlint:-options
                 for a in $(hs_conf JAVAC_ARGS); do printf '%s\n' "$a"; done
                 printf '%s\n' -cp; hs_q "$classpath"
                 if [ ${#proc_native[@]} -gt 0 ]; then printf '%s\n' -processorpath; hs_q "$(hs_join_cp "${proc_native[@]}")"; fi
