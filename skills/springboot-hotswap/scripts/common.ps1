@@ -40,6 +40,29 @@ function Resolve-JdkHome([string]$jdk) {
     $null
 }
 
+# hotswap-agent.jar of the HotSwapHelper IntelliJ plugin (https://github.com/gejun123456/HotSwapHelper):
+# the plugin author's HotswapAgent 2.0.x build, newer than the one bundled in dcevm 11.
+$script:HelperAgentUrl = 'https://raw.githubusercontent.com/gejun123456/HotSwapHelper/master/src/main/resources/hotswap-agent.jar'
+
+# A MyBatis-Plus entity (@TableName) or a mapper interface extending a BaseMapper. Reloading one
+# makes HotswapAgent's Spring plugin rebuild the SqlSessionFactory without re-registering existing
+# mappers, so MyBatis-Plus's injected statements (insert, selectById, ...) disappear.
+$script:MpPattern = '^\s*@TableName\b|interface\s+\w+.*extends.*BaseMapper'
+
+# Version of a HotswapAgent jar, from its hotswap-agent-core pom.properties.
+function Get-AgentVersion([string]$jar) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($jar)
+    try {
+        $entry = $zip.GetEntry('META-INF/maven/org.hotswapagent/hotswap-agent-core/pom.properties')
+        if (-not $entry) { return 'unknown' }
+        $reader = New-Object IO.StreamReader($entry.Open())
+        try { $text = $reader.ReadToEnd() } finally { $reader.Dispose() }
+        if ($text -match '(?m)^version=(.+)$') { $Matches[1].Trim() } else { 'unknown' }
+    }
+    finally { $zip.Dispose() }
+}
+
 # .hotswap/hotswap.conf: KEY=value lines, '#' starts a comment, list values are separated by spaces.
 function Read-HotswapConfig([string]$file) {
     $cfg = @{}

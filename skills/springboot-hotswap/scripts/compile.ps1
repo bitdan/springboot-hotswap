@@ -70,7 +70,9 @@ try {
                 $lines += @($java | ForEach-Object { ConvertTo-ArgFileValue $_.FullName })
                 $argFile = Join-PathParts @($ctx.Work, 'javac-args.txt')
                 Write-Utf8Lines $argFile $lines
-                & (Get-JdkTool $ctx.Jdk 'javac') "@$argFile"
+                # English diagnostics: a localized javac writes them in the system code page (GBK on
+                # Chinese Windows), which the console shows garbled. -J options cannot go in an @argfile.
+                & (Get-JdkTool $ctx.Jdk 'javac') '-J-Duser.language=en' "@$argFile"
                 if ($LASTEXITCODE -ne 0) { throw "javac failed: $name" }
             }
 
@@ -87,6 +89,14 @@ try {
 
     Set-Stamp $ctx $started
     Write-Host ('Compiled in {0:N1}s; HotswapAgent reloads the changed classes.' -f $watch.Elapsed.TotalSeconds)
+    $mpFiles = @($sources | Where-Object { $_.Extension -eq '.java' } |
+        Where-Object { Select-String -Path $_.FullName -Pattern $MpPattern -Quiet })
+    if ($mpFiles.Count) {
+        Write-Warning ("MyBatis-Plus entity or mapper classes changed: " +
+            (($mpFiles | ForEach-Object { Get-RelativePath $ctx.Root $_.FullName }) -join ', ') +
+            ". Reloading them can drop MyBatis-Plus's injected statements; if calls such as insert then fail with " +
+            "'Invalid bound statement (not found)', restart with run.ps1. Mapper XML alone reloads fine.")
+    }
 }
 finally {
     Pop-Location

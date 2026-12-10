@@ -15,6 +15,20 @@
 npx skills add bitdan/springboot-hotswap
 ```
 
+`npx` 找不到或装不上时，clone 仓库，把 skill 目录复制到 agent 的 skills 目录（Claude Code 是 `~/.claude/skills`）：
+
+```bash
+git clone https://github.com/bitdan/springboot-hotswap.git
+mkdir -p ~/.claude/skills
+cp -r springboot-hotswap/skills/springboot-hotswap ~/.claude/skills/
+```
+
+```powershell
+git clone https://github.com/bitdan/springboot-hotswap.git
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
+Copy-Item springboot-hotswap\skills\springboot-hotswap "$HOME\.claude\skills\" -Recurse -Force
+```
+
 然后对 agent 说“给这个项目配热替换启动”。也可以直接用脚本，在 [`skills/springboot-hotswap/scripts`](skills/springboot-hotswap/scripts)。
 
 ## 前提
@@ -133,6 +147,8 @@ EXCLUDE_DIRS=web-ui
 
 官方没有 Dubbo 插件。
 
+MyBatis-Plus（在 3.5.3.1 上验证，dcevm 11 自带的 agent 和 HotSwapHelper 的都一样）：只改 Mapper XML 能正常热加载；但改了实体类（`@TableName`）或 Mapper 接口（`extends ...BaseMapper`）后，Spring 插件会重建 `SqlSessionFactory`，却没有重新注册已有的 Mapper，所有 Mapper 都丢掉 MyBatis-Plus 注入的语句，`insert` 等调用一直报 `Invalid bound statement (not found)`，只能重启。这类文件变更时 `compile` 会打印警告。
+
 ### HotSwapHelper 的 agent jar
 
 IntelliJ 插件 [HotSwapHelper](https://github.com/gejun123456/HotSwapHelper) 带了一个 `src/main/resources/hotswap-agent.jar`（插件运行后会复制到 `~/.hotswap/hotswap-agent.jar`）。它是插件作者自己构建的 2.0.4，不是官方发布版，jar 里也没有源码。和官方 `RELEASE-2.0.4` 源码逐个类对比，新增的有：
@@ -144,7 +160,11 @@ IntelliJ 插件 [HotSwapHelper](https://github.com/gejun123456/HotSwapHelper) �
 | `BeanMetaDataTransformer`（属于 Spring 插件） | 类被重新加载后，清空 Spring MVC 参数解析器的缓存（`@RequestParam` / `@PathVariable` 的元数据） | 跟随 Spring 插件 |
 | `DubboPlugin` | 本意是重建 Dubbo 的方法封装类，但这个类没有 `@Plugin` 注解，也没有其他地方引用，agent 不会加载它 | — |
 
-同名类没有逐字节对比；至少 `SpringPlugin` 改过，因为它注册了 `BeanMetaDataTransformer`。要用这个 jar，把 `AGENT_JAR` 指向它即可。
+同名类没有逐字节对比；至少 `SpringPlugin` 改过，因为它注册了 `BeanMetaDataTransformer`。
+
+用这个 jar 不需要装 IntelliJ：`init.ps1 -HelperAgent` / `init.sh --helper-agent` 会从仓库 `master` 分支下载它到 `.hotswap/hotswap-agent.jar`，并设置好 `AGENT_JAR`。下载到的是 2.0.4；IntelliJ 插件自己带的可能更新（插件 1.2.1 复制到 `~/.hotswap/` 的是 2.0.5），也可以把 `AGENT_JAR` 指向它。
+
+这两个版本在项目有 spring-orm、却没有 JPA API 时（比如 Flowable 会带进 spring-orm），启动会报 `NoClassDefFoundError: javax/persistence/PersistenceException`：Spring 插件会探测 `LocalContainerEntityManagerFactoryBean`，却没有捕获这个错误。在 `JVM_ARGS` 里把 JPA API 加到启动类路径即可，例如 `-Xbootclasspath/a:<maven 仓库>/javax/persistence/javax.persistence-api/2.2/javax.persistence-api-2.2.jar`。
 
 没有插件支持的框架（自研框架、Dubbo 等）怎么适配，见[给不支持的框架写 HotswapAgent 插件](docs/custom-plugins.zh-CN.md)。
 
