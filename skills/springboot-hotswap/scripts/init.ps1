@@ -5,11 +5,13 @@
 
   Usage:
     powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\init.ps1 -Jdk C:\jdks\dcevm-11.0.15+1
-    Optional: -ServerModule app  -MainClass com.example.App  -Project <dir>  -Force  -Winc
+    Optional: -ServerModule app  -MainClass com.example.App  -Project <dir>  -Force  -Winc  -HelperAgent
   Without -Jdk the HOTSWAP_JDK environment variable is used. PowerShell 7 on macOS / Linux:
     pwsh -NoProfile -File <skill>/scripts/init.ps1 -Jdk ~/jdks/jbr-17
+  -HelperAgent downloads the hotswap-agent.jar of the HotSwapHelper project on GitHub into
+  .hotswap/ and sets AGENT_JAR to it (needed for MyBatis-Plus with dcevm 11's bundled agent).
 #>
-param([string]$Jdk = $env:HOTSWAP_JDK, [string]$ServerModule, [string]$MainClass, [string]$Project, [switch]$Force, [switch]$Winc)
+param([string]$Jdk = $env:HOTSWAP_JDK, [string]$ServerModule, [string]$MainClass, [string]$Project, [switch]$Force, [switch]$Winc, [switch]$HelperAgent)
 . (Join-Path $PSScriptRoot 'common.ps1')
 $root = if ($Project) { (Resolve-Path $Project).Path } else { (Get-Location).Path }
 $configFile = Join-PathParts @($root, '.hotswap', 'hotswap.conf')
@@ -80,6 +82,16 @@ $parent = $rootPom.Xml.SelectSingleNode('/m:project/m:parent/m:artifactId', $roo
 if (($parent -and $parent.InnerText.Trim() -eq 'spring-boot-starter-parent') -or
     ($compiler | Where-Object { $_.OuterXml -match '<parameters>true|-parameters' })) { $javacArgs += '-parameters' }
 
+$agentJar = ''
+if ($HelperAgent) {
+    $agentJar = Join-PathParts @($root, '.hotswap', 'hotswap-agent.jar')
+    New-Item -ItemType Directory -Force (Split-Path $agentJar) | Out-Null
+    Write-Host "Downloading $HelperAgentUrl"
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    Invoke-WebRequest -UseBasicParsing -Uri $HelperAgentUrl -OutFile $agentJar
+    Write-Host ('HotswapAgent {0}: {1}' -f (Get-AgentVersion $agentJar), $agentJar)
+}
+
 $lines = @(
     '# springboot-hotswap configuration. Lists are separated by spaces; values cannot contain spaces.'
     "JDK=$Jdk"
@@ -97,7 +109,9 @@ $lines = @(
     'MAVEN_ARGS='
     '# Directory names to skip when scanning for modules, e.g. web-ui'
     'EXCLUDE_DIRS='
-    '# Optional: AGENT_JAR, HOTSWAP_JVM_ARGS, AGENT_PROPERTIES, MAVEN, MAVEN_REPO, SCAN_DEPTH'
+    '# HotswapAgent jar; empty uses the one bundled in the JDK (lib/hotswap/hotswap-agent.jar)'
+    "AGENT_JAR=$agentJar"
+    '# Optional: HOTSWAP_JVM_ARGS, AGENT_PROPERTIES, MAVEN, MAVEN_REPO, SCAN_DEPTH'
 )
 New-Item -ItemType Directory -Force (Split-Path $configFile) | Out-Null
 Write-Utf8Lines $configFile $lines

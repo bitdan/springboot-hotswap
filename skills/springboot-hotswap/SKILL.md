@@ -30,9 +30,10 @@ On macOS / Linux prefer bash unless the user already uses pwsh. Both sets read a
   - Java 8/11 projects: [dcevm 11](https://github.com/TravaOpenJDK/trava-jdk-11-dcevm/releases/latest), which bundles `lib/hotswap/hotswap-agent.jar`: `Openjdk11u-dcevm-windows-x64.zip`, `-mac-x64.tar.gz` or `-linux-x64.tar.gz`. There is no aarch64 build; on Apple silicon use JBR 17 `osx-aarch64`.
   - Java 17+ projects: [JetBrains Runtime (JBR)](https://github.com/JetBrains/JetBrainsRuntime/releases). If it has no `lib/hotswap/hotswap-agent.jar`, download one from [HotswapAgent releases](https://github.com/HotswapProjects/HotswapAgent/releases) and set `AGENT_JAR`; set `HOTSWAP_JVM_ARGS=-XX:+AllowEnhancedClassRedefinition -XX:HotswapAgent=fatjar`; add `--add-opens` options to `JVM_ARGS` if the app reports illegal reflective access.
   - On macOS the `.jdk` / `jbr` bundle directory works; `Contents/Home` is found automatically.
-  - Optional, for Hutool or Gson projects: point `AGENT_JAR` at the `hotswap-agent.jar` bundled by
-    the IDEA plugin [HotSwapHelper](https://github.com/gejun123456/HotSwapHelper) (in
-    `src/main/resources/`; the plugin also copies it to `~/.hotswap/hotswap-agent.jar`). It is the
+  - Optional, for Hutool or Gson projects: use the `hotswap-agent.jar` of the IDEA plugin
+    [HotSwapHelper](https://github.com/gejun123456/HotSwapHelper). `init` with `-HelperAgent` /
+    `--helper-agent` downloads it from GitHub (`src/main/resources/` on `master`) into
+    `.hotswap/hotswap-agent.jar` and sets `AGENT_JAR`; IntelliJ is not needed. It is the
     plugin author's own HotswapAgent 2.0.4 build, not an official release, with no source attached.
     On top of the official plugins it clears Hutool and Gson reflection caches and Spring MVC
     argument-resolver caches after a reload. Ask the user before using it. The README's
@@ -59,7 +60,8 @@ or install a JDK without the user's go-ahead.
    processors from the root pom's `maven-compiler-plugin` `annotationProcessorPaths`, and whether
    `-parameters` is needed. Options: `-ServerModule`/`--server-module`, `-MainClass`/`--main-class`,
    `-Force`/`--force` to regenerate, `-Winc`/`--winc` to write launch entries for the winc
-   terminal in `.winc/run.json`.
+   terminal in `.winc/run.json`, `-HelperAgent`/`--helper-agent` to download HotSwapHelper's agent
+   jar (see Requirements; ask the user first).
 2. Show the user `.hotswap/hotswap.conf` and fill in what the project needs: `JVM_ARGS`
    (e.g. `-Dspring.profiles.active=local`), `APP_ARGS` (e.g. `--server.port=8100`), `MAVEN_ARGS`
    (e.g. `-o` when every dependency is already downloaded, `-s settings.xml`), `EXCLUDE_DIRS`
@@ -119,6 +121,16 @@ spaces.
   class, but it has no `@Plugin` annotation, so the agent never loads it. Changed method bodies
   work; methods added to an exposed service and interface changes need a restart (provider and
   consumer).
+- MyBatis-Plus: mapper XML reloads fine, but reloading an entity (`@TableName`) or a mapper
+  interface (`extends ...BaseMapper`) makes the Spring plugin rebuild the `SqlSessionFactory`
+  without re-registering existing mappers, so MyBatis-Plus's injected statements disappear and
+  calls such as `insert` fail with `Invalid bound statement (not found)` until a restart. This
+  happens with dcevm 11's agent and HotSwapHelper's. `compile` prints a warning when such files
+  change. `disabledPlugins=MyBatis` does not help: the agent then fails at startup.
+- HotSwapHelper's 2.0.4 / 2.0.5 jars fail at startup with `NoClassDefFoundError:
+  javax/persistence/PersistenceException` when spring-orm is on the classpath without the JPA API
+  (e.g. pulled in by Flowable). Add the API to the boot classpath in `JVM_ARGS`:
+  `-Xbootclasspath/a:<~/.m2>/javax/persistence/javax.persistence-api/2.2/javax.persistence-api-2.2.jar`.
 - A framework with no HotswapAgent plugin (in-house registries, generated proxies, reflection
   caches) keeps its startup state after a reload. The repository's `docs/custom-plugins.md` explains
   how to write a plugin and load it with `AGENT_PROPERTIES=pluginPackages=<package>`.

@@ -5,7 +5,9 @@
 #
 # Usage:
 #   bash <skill>/scripts/init.sh --jdk ~/jdks/jbr-17
-#   Optional: --server-module app  --main-class com.example.App  --project <dir>  --force  --winc
+#   Optional: --server-module app  --main-class com.example.App  --project <dir>  --force  --winc  --helper-agent
+# --helper-agent downloads the hotswap-agent.jar of the HotSwapHelper project on GitHub into
+# .hotswap/ and sets AGENT_JAR to it (needed for MyBatis-Plus with dcevm 11's bundled agent).
 # Without --jdk the HOTSWAP_JDK environment variable is used. On macOS the .jdk / jbr bundle
 # directory also works (Contents/Home is found automatically).
 #
@@ -21,6 +23,7 @@ main_class=''
 project=''
 force=0
 winc=0
+helper_agent=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --jdk) shift; jdk="$1" ;;
@@ -29,6 +32,7 @@ while [ $# -gt 0 ]; do
         --project) shift; project="$1" ;;
         --force) force=1 ;;
         --winc) winc=1 ;;
+        --helper-agent) helper_agent=1 ;;
         *) hs_die "unknown argument: $1" ;;
     esac
     shift
@@ -124,6 +128,15 @@ if [ "$parent" = 'spring-boot-starter-parent' ] || grep -q -e '<parameters>true'
 fi
 
 mkdir -p "$HS_ROOT/.hotswap"
+agent_jar=''
+if [ "$helper_agent" = 1 ]; then
+    agent_jar="$HS_ROOT/.hotswap/hotswap-agent.jar"
+    echo "Downloading $HS_HELPER_AGENT_URL"
+    if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$agent_jar" "$HS_HELPER_AGENT_URL"
+    else wget -q -O "$agent_jar" "$HS_HELPER_AGENT_URL"; fi || hs_die "download failed: $HS_HELPER_AGENT_URL"
+    echo "HotswapAgent $(hs_agent_version "$agent_jar"): $agent_jar"
+    agent_jar="$(hs_native "$agent_jar")"
+fi
 cat >"$conf" <<EOF
 # springboot-hotswap configuration. Lists are separated by spaces; values cannot contain spaces.
 JDK=$(hs_native "$jdk_home")
@@ -141,7 +154,9 @@ APP_ARGS=
 MAVEN_ARGS=
 # Directory names to skip when scanning for modules, e.g. web-ui
 EXCLUDE_DIRS=
-# Optional: AGENT_JAR, HOTSWAP_JVM_ARGS, AGENT_PROPERTIES, MAVEN, MAVEN_REPO, SCAN_DEPTH
+# HotswapAgent jar; empty uses the one bundled in the JDK (lib/hotswap/hotswap-agent.jar)
+AGENT_JAR=$agent_jar
+# Optional: HOTSWAP_JVM_ARGS, AGENT_PROPERTIES, MAVEN, MAVEN_REPO, SCAN_DEPTH
 EOF
 echo "Wrote $conf:"
 sed 's/^/  /' "$conf"

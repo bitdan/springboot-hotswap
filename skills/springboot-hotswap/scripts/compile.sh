@@ -126,8 +126,18 @@ EOF
         printf '%s\n' "$file" >>"$group"
     done <"$changes"
     [ -z "$current" ] || compile_module "$current" <"$group"
+    # MyBatis-Plus entities and mappers: see the warning below.
+    mp_files="$(cut -f2 "$changes" | grep '\.java$' | while IFS= read -r file; do
+        if grep -q -E "$HS_MP_PATTERN" "$file"; then printf '  %s\n' "${file#"$HS_ROOT"/}"; fi
+    done || true)"
     rm -f "$group" "$changes"
 fi
 
 mv -f "$marker" "$HS_STAMP"
 echo "Compiled in $(($(date +%s) - started_at))s; HotswapAgent reloads the changed classes."
+if [ -n "${mp_files:-}" ]; then
+    echo "warning: MyBatis-Plus entity or mapper classes changed:" >&2
+    printf '%s\n' "$mp_files" >&2
+    echo "  Reloading them can drop MyBatis-Plus's injected statements; if calls such as insert then fail" >&2
+    echo "  with 'Invalid bound statement (not found)', restart with run.sh. Mapper XML alone reloads fine." >&2
+fi

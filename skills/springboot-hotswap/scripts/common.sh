@@ -35,6 +35,25 @@ hs_resolve_jdk() {
     return 1
 }
 
+# hotswap-agent.jar of the HotSwapHelper IntelliJ plugin (https://github.com/gejun123456/HotSwapHelper):
+# the plugin author's HotswapAgent 2.0.x build, newer than the one bundled in dcevm 11.
+HS_HELPER_AGENT_URL='https://raw.githubusercontent.com/gejun123456/HotSwapHelper/master/src/main/resources/hotswap-agent.jar'
+
+# A MyBatis-Plus entity (@TableName) or a mapper interface extending a BaseMapper. Reloading one
+# makes HotswapAgent's Spring plugin rebuild the SqlSessionFactory without re-registering existing
+# mappers, so MyBatis-Plus's injected statements (insert, selectById, ...) disappear.
+HS_MP_PATTERN='^[[:space:]]*@TableName([^A-Za-z0-9_]|$)|interface[[:space:]]+[A-Za-z0-9_]+.*extends.*BaseMapper'
+
+# Version of a HotswapAgent jar (needs unzip; prints "unknown" without it).
+hs_agent_version() {
+    local v=''
+    if command -v unzip >/dev/null 2>&1; then
+        v="$(unzip -p "$1" META-INF/maven/org.hotswapagent/hotswap-agent-core/pom.properties 2>/dev/null |
+            sed -n 's/^version=//p' | tr -d '\r' || true)"
+    fi
+    printf '%s\n' "${v:-unknown}"
+}
+
 # Value of KEY in a KEY=value file ('#' comments, CRLF tolerated). Prints nothing when unset.
 hs_conf_get() {
     local line key

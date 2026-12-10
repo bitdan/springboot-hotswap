@@ -155,6 +155,12 @@ plugins in `@Plugin(testedVersions = ...)` (release 2.0.4; other versions often 
 
 There is no Dubbo plugin.
 
+MyBatis-Plus (seen with 3.5.3.1, on both dcevm 11's agent and HotSwapHelper's): mapper XML reloads
+fine, but reloading an entity (`@TableName`) or a mapper interface (`extends ...BaseMapper`) makes the
+Spring plugin rebuild the `SqlSessionFactory` without re-registering the existing mappers. Every
+mapper loses the statements MyBatis-Plus injects, and calls such as `insert` fail with
+`Invalid bound statement (not found)` until a restart. `compile` warns when such a file changes.
+
 ### HotSwapHelper's agent jar
 
 The IntelliJ plugin [HotSwapHelper](https://github.com/gejun123456/HotSwapHelper) ships
@@ -170,7 +176,18 @@ sources. Compared class by class with the official `RELEASE-2.0.4` sources:
 | `DubboPlugin` | would rebuild Dubbo's method wrappers, but the class has no `@Plugin` annotation and nothing references it, so the agent never loads it | — |
 
 Same-named classes were not compared byte by byte; at least `SpringPlugin` differs, since it
-registers `BeanMetaDataTransformer`. To use this jar, set `AGENT_JAR` to it.
+registers `BeanMetaDataTransformer`.
+
+To use this jar, no IntelliJ is needed: `init.ps1 -HelperAgent` / `init.sh --helper-agent` downloads it
+from the repository's `master` branch into `.hotswap/hotswap-agent.jar` and sets `AGENT_JAR`. That
+copy is 2.0.4; the IntelliJ plugin itself may carry a newer build (plugin 1.2.1 copies 2.0.5 to
+`~/.hotswap/`), which `AGENT_JAR` can point to as well.
+
+Both builds fail at startup with `NoClassDefFoundError: javax/persistence/PersistenceException` when
+spring-orm is on the classpath without the JPA API (Flowable, for example, pulls in spring-orm): the
+Spring plugin probes `LocalContainerEntityManagerFactoryBean` and does not catch that error. Put the
+API on the boot classpath in `JVM_ARGS`, e.g.
+`-Xbootclasspath/a:<maven repo>/javax/persistence/javax.persistence-api/2.2/javax.persistence-api-2.2.jar`.
 
 For a framework no plugin covers (an in-house framework, Dubbo, ...), see
 [Writing a HotswapAgent plugin](docs/custom-plugins.md).
