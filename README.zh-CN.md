@@ -117,6 +117,7 @@ EXCLUDE_DIRS=web-ui
 |---|---|---|
 | 强制 Maven 编译并重新解析 classpath | `run.ps1 -Full` | `run.sh --full` |
 | 用 Maven 编译 | `compile.ps1 -Maven` | `compile.sh --maven` |
+| `mvn clean compile`，切分支或删了源文件后用（先停掉应用） | `compile.ps1 -Clean` | `compile.sh --clean` |
 | 指定项目目录 | `-Project <dir>` | `--project <dir>` |
 | 重新生成配置 | `init.ps1 -Force` | `init.sh --force` |
 | 生成 [winc](https://github.com/DEEIX-AI/Winc) 启动项 | `init.ps1 -Winc` | `init.sh --winc` |

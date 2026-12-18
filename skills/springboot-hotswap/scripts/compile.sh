@@ -5,17 +5,20 @@
 #
 # Falls back to Maven (slower) when: --maven is given; a pom.xml changed; there is no classpath yet;
 # an annotation processor jar is missing from the local repository. Deleted sources are not removed
-# from target/classes; use --maven then.
+# from target/classes, not even by --maven; use --clean (mvn clean compile) after a branch switch or
+# a source deletion, with the app stopped, then start it again.
 #
-# Usage (in the project root): bash <skill>/scripts/compile.sh [--maven] [--project <dir>]
+# Usage (in the project root): bash <skill>/scripts/compile.sh [--maven | --clean] [--project <dir>]
 
 . "$(dirname "$0")/common.sh"
 
 maven=0
+clean=0
 project=''
 while [ $# -gt 0 ]; do
     case "$1" in
         --maven) maven=1 ;;
+        --clean) clean=1 ;;
         --project) shift; project="$1" ;;
         *) hs_die "unknown argument: $1" ;;
     esac
@@ -41,7 +44,11 @@ for jar in "${HS_PROCESSORS[@]}"; do
     if [ ! -f "$jar" ]; then need_maven=1; reason="annotation processor missing from the local repository: $jar"; fi
 done
 
-if [ "$need_maven" = 1 ]; then
+if [ "$clean" = 1 ]; then
+    # Removes classes left by deleted sources or another branch, which a plain compile keeps.
+    echo 'Cleaning target and compiling with Maven (stop the app first; start it again afterwards) ...'
+    hs_maven clean compile
+elif [ "$need_maven" = 1 ]; then
     echo "${reason:-Compiling with Maven ...}"
     hs_maven compile
 else

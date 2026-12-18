@@ -79,6 +79,10 @@ or install a JDK without the user's go-ahead.
 - After editing code: `compile.ps1` / `compile.sh`. Changed `.java` files are compiled with javac
   into their module's `target/classes`, changed resources are copied, and HotswapAgent reloads
   them (log line `RELOAD ... Reloading classes [...]`). `-Maven` / `--maven` compiles with Maven.
+- After a branch switch (or deleting sources): stop the app, run `compile.ps1 -Clean` /
+  `compile.sh --clean` (`mvn clean compile`), then start again. Classes of sources that no longer
+  exist stay in `target/classes` otherwise, and Spring still loads them (`NoSuchFieldError`,
+  `NoSuchMethodError`, unexpected beans at startup).
 
 ## Config: .hotswap/hotswap.conf
 
@@ -115,8 +119,9 @@ spaces.
 - Restart (`-Full` / `--full`) after dependency changes, new or changed `@Configuration` /
   auto-configuration, changes to static initialisation, or odd state after many reloads.
 - A class that is not loaded yet is simply loaded fresh later; only loaded classes are redefined.
-- Deleted sources stay in `target/classes`, and resources that use Maven `${}` filtering are copied
-  unfiltered; use `-Maven` / `--maven` for those.
+- Deleted sources stay in `target/classes`, even after `-Maven`; use `-Clean` / `--clean` with the
+  app stopped. Resources that use Maven `${}` filtering are copied unfiltered; use `-Maven` /
+  `--maven` for those.
 - Dubbo: no HotswapAgent build reloads Dubbo. The HotSwapHelper jar contains a `DubboPlugin`
   class, but it has no `@Plugin` annotation, so the agent never loads it. Changed method bodies
   work; methods added to an exposed service and interface changes need a restart (provider and

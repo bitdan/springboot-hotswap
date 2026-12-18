@@ -167,7 +167,8 @@ if [ "$winc" = 1 ]; then
     compile_cmd="$(json_str "bash \"$scripts/compile.sh\"")"
     entries="    { \"name\": \"Backend: $module (hotswap)\", \"command\": \"$run_cmd\", \"args\": [], \"cwd\": \".\", \"env\": {} },
     { \"name\": \"Backend: hotswap compile\", \"command\": \"$compile_cmd\", \"args\": [], \"cwd\": \".\", \"env\": {} },
-    { \"name\": \"Backend: Maven compile\", \"command\": \"$compile_cmd --maven\", \"args\": [], \"cwd\": \".\", \"env\": {} }"
+    { \"name\": \"Backend: Maven compile\", \"command\": \"$compile_cmd --maven\", \"args\": [], \"cwd\": \".\", \"env\": {} },
+    { \"name\": \"Backend: Maven clean compile\", \"command\": \"$compile_cmd --clean\", \"args\": [], \"cwd\": \".\", \"env\": {} }"
     run_json="$HS_ROOT/.winc/run.json"
     if [ -f "$run_json" ]; then
         echo

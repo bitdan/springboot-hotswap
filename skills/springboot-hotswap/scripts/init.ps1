@@ -125,6 +125,7 @@ if ($Winc) {
         [ordered]@{ name = "Backend: $($server.Module) (hotswap)"; command = "$ps `"$scripts/run.ps1`""; args = @(); cwd = '.'; env = @{} }
         [ordered]@{ name = 'Backend: hotswap compile'; command = "$ps `"$scripts/compile.ps1`""; args = @(); cwd = '.'; env = @{} }
         [ordered]@{ name = 'Backend: Maven compile'; command = "$ps `"$scripts/compile.ps1`" -Maven"; args = @(); cwd = '.'; env = @{} }
+        [ordered]@{ name = 'Backend: Maven clean compile'; command = "$ps `"$scripts/compile.ps1`" -Clean"; args = @(); cwd = '.'; env = @{} }
     )
     $runJson = Join-PathParts @($root, '.winc', 'run.json')
     if (Test-Path $runJson) {

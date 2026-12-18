@@ -134,6 +134,7 @@ A successful start logs `HOTSWAP AGENT: ... Loading Hotswap agent`; a reload log
 |---|---|---|
 | Force a Maven build and re-resolve the classpath | `run.ps1 -Full` | `run.sh --full` |
 | Compile with Maven | `compile.ps1 -Maven` | `compile.sh --maven` |
+| `mvn clean compile`, after a branch switch or deleted sources (stop the app first) | `compile.ps1 -Clean` | `compile.sh --clean` |
 | Another project directory | `-Project <dir>` | `--project <dir>` |
 | Regenerate the config | `init.ps1 -Force` | `init.sh --force` |
 | Write [winc](https://github.com/DEEIX-AI/Winc) launch entries | `init.ps1 -Winc` | `init.sh --winc` |
