@@ -5,13 +5,14 @@
 
   Falls back to Maven (slower) when: -Maven is given; a pom.xml changed; there is no classpath yet;
   an annotation processor jar is missing from the local repository. Deleted sources are not removed
-  from target/classes; use -Maven then.
+  from target/classes, not even by -Maven; use -Clean (mvn clean compile) after a branch switch or
+  a source deletion, with the app stopped, then start it again.
 
   Usage (in the project root):
-    Windows:       powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\compile.ps1 [-Maven] [-Project <dir>]
-    PowerShell 7:  pwsh -NoProfile -File <skill>/scripts/compile.ps1 [-Maven] [-Project <dir>]
+    Windows:       powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\compile.ps1 [-Maven | -Clean] [-Project <dir>]
+    PowerShell 7:  pwsh -NoProfile -File <skill>/scripts/compile.ps1 [-Maven | -Clean] [-Project <dir>]
 #>
-param([switch]$Maven, [string]$Project)
+param([switch]$Maven, [switch]$Clean, [string]$Project)
 . (Join-Path $PSScriptRoot 'common.ps1')
 $ctx = Get-HotswapContext $Project
 $cfg = $ctx.Config
@@ -31,7 +32,12 @@ try {
     })
     $missing = @($ctx.Processors | Where-Object { -not (Test-Path $_) })
 
-    if ($Maven -or $poms.Count -or $missing.Count -or -not (Test-Path $ctx.ClasspathFile) -or -not (Test-Path $ctx.Stamp)) {
+    if ($Clean) {
+        # Removes classes left by deleted sources or another branch, which a plain compile keeps.
+        Write-Host 'Cleaning target and compiling with Maven (stop the app first; start it again afterwards) ...'
+        Invoke-Maven $ctx @('clean', 'compile')
+    }
+    elseif ($Maven -or $poms.Count -or $missing.Count -or -not (Test-Path $ctx.ClasspathFile) -or -not (Test-Path $ctx.Stamp)) {
         if ($poms.Count) { Write-Host ('pom.xml changed, compiling with Maven (restart with run.ps1 -Full if dependencies changed): ' + ($poms.FullName -join ', ')) }
         elseif ($missing.Count) { Write-Host ('Annotation processors missing from the local repository, compiling with Maven: ' + ($missing -join ', ')) }
         else { Write-Host 'Compiling with Maven ...' }
